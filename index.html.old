@@ -185,7 +185,6 @@ footer{border-top:1px solid var(--line);padding:28px 0;text-align:center;color:v
       <p class="sub">Fill in your details, send payment, then submit. We hold your items once you submit and confirm your payment by email.</p>
       <div class="paygrid">
         <form class="panel" id="co" novalidate>
-        <form action="https://api.web3forms.com/submit" method="POST"></form>
           <h3>1. Your details</h3>
           <div class="fields">
             <label>Full name<input id="f-name" autocomplete="name" required></label>
@@ -348,18 +347,73 @@ footer{border-top:1px solid var(--line);padding:28px 0;text-align:center;color:v
     return Promise.resolve(o.ref);
   }
   function notify(o){
-    if(!C.notifyUrl)return;
-    var body='Order '+o.ref+' ('+o.payMethod+')\n'+o.customer.name+' | '+o.customer.email+' | '+o.customer.phone+'\n'+
-      (o.delivery.method==='pickup'?'LOCAL PICKUP':o.delivery.carrier+'\n'+JSON.stringify(o.delivery.address))+'\n'+
-      o.items.map(function(i){return i.qty+' x '+i.name}).join('\n')+'\nItems '+money(o.subtotal)+', shipping '+money(o.shipping)+', TOTAL '+money(o.total);
-    try{fetch(C.notifyUrl,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_key:C.notifyKey,subject:'New order '+o.ref,from_name:'Embracing the Elements',replyto:o.customer.email,message:body})}).catch(function(){})}catch(e){}
+    var form=new FormData();
+    var address=o.delivery.address;
+    var itemDetails=o.items.map(function(i){
+      return i.qty+' x '+i.name+' ('+i.sku+') — '+money(i.price*i.qty);
+    }).join('\n');
+    var addressDetails=o.delivery.method==='pickup'
+      ? 'Local pickup in Maryland'
+      : [address.line1,address.line2,address.city,address.state,address.zip].filter(Boolean).join(', ');
+    var message=[
+      'Order number: '+o.ref,
+      '',
+      'CUSTOMER',
+      'Name: '+o.customer.name,
+      'Email: '+o.customer.email,
+      'Phone: '+o.customer.phone,
+      '',
+      'DELIVERY',
+      'Method: '+(o.delivery.method==='pickup'?'Local pickup':'Ship to customer'),
+      'Shipping carrier: '+(o.delivery.carrier||'N/A'),
+      'Address: '+addressDetails,
+      '',
+      'ORDER ITEMS',
+      itemDetails,
+      '',
+      'PAYMENT',
+      'Payment method: '+o.payMethod,
+      'Payment acknowledged by customer: Yes',
+      'Items subtotal: '+money(o.subtotal),
+      'Shipping: '+money(o.shipping),
+      'ORDER TOTAL: '+money(o.total)
+    ].join('\n');
+
+    form.append('access_key','1632eec8-812b-47b7-8eca-4b20ba707562');
+    form.append('subject','New order '+o.ref);
+    form.append('from_name','Embracing the Elements');
+    form.append('name',o.customer.name);
+    form.append('email',o.customer.email);
+    form.append('replyto',o.customer.email);
+    form.append('phone',o.customer.phone);
+    form.append('order_number',o.ref);
+    form.append('delivery_method',o.delivery.method==='pickup'?'Local pickup':'Shipping');
+    form.append('shipping_carrier',o.delivery.carrier||'N/A');
+    form.append('shipping_address',addressDetails);
+    form.append('items',itemDetails);
+    form.append('payment_method',o.payMethod);
+    form.append('payment_acknowledged','Yes');
+    form.append('subtotal',money(o.subtotal));
+    form.append('shipping_cost',money(o.shipping));
+    form.append('order_total',money(o.total));
+    form.append('message',message);
+
+    return fetch('https://api.web3forms.com/submit',{method:'POST',body:form})
+      .then(function(r){
+        if(!r.ok)throw new Error('Notification request failed');
+        return r.json();
+      })
+      .then(function(result){
+        if(!result.success)throw new Error(result.message||'Notification was not accepted');
+        return result;
+      });
   }
   $('#co').addEventListener('submit',function(e){
     e.preventDefault();if(busy)return;
     var o=collect(), msg=check(o);$('#err').textContent=msg;if(msg){return}
     busy=true;$('#submit').disabled=true;$('#submit').textContent='Submitting...';
     place(o).then(function(){
-      notify(o);
+      notify(o).catch(function(){toast('Order saved, but the email notification could not be sent. Please contact us.');});
       $('#done').innerHTML='<h2>Thank you, '+esc(o.customer.name.split(' ')[0])+'!</h2><p>Your order number is <b>'+o.ref+'</b>. We saved your items and will check your '+esc(o.payMethod)+' payment of <b>'+money(o.total)+'</b>. A confirmation will go to '+esc(o.customer.email)+'.</p>'+
         '<p>'+(o.delivery.method==='pickup'?esc(C.pickup.place)+'. '+esc(C.pickup.note):'Shipping with '+esc(o.delivery.carrier)+' to '+esc(o.delivery.address.city+', '+o.delivery.address.state)+'.')+'</p>'+
         (LIVE?'':'<p class="note">Demo mode: this order was saved only in this browser.</p>')+'<button class="btn" data-view="shop">Back to the shop</button>';
