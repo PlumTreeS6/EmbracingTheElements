@@ -5,7 +5,7 @@ window.SHOP = {
   supabaseUrl: 'https://gnfiabiegvwtgljadgca.supabase.co',      // e.g. https://abcd1234.supabase.co
   supabaseKey: 'sb_publishable_w3Kv9tWIJAz9ZNieFlSScQ_ImE8kPSH', // the public "anon" key (safe to publish)
   // Optional email alert to you for each order (Web3Forms, Formspree, etc.). Leave blank to skip.
-  notifyUrl: '', notifyKey: '',
+  notifyUrl: 'https://api.web3forms.com/submit', notifyKey: '1632eec8-812b-47b7-8eca-4b20ba707562',
   pickup: { place: 'PLACEHOLDER pickup spot, Maryland', note: 'We will email you to set a pickup time.' },
   packagingOz: 6,
   // Shipping ESTIMATES from Maryland. Rate = base + perZone*(zone-1) + (lbs-1)*(perLb + perLbZone*(zone-1)).

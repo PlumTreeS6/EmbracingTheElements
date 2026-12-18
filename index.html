@@ -159,7 +159,7 @@ footer{border-top:1px solid var(--line);padding:28px 0;text-align:center;color:v
     <p>Boards, boxes, and keepsakes built to last for years.</p>
   </div>
 </section>
-<p class="tagline wrap"><strong>One family shop.</strong> Mom makes the skin care. Dad builds the woodwork.</p>
+<p class="tagline wrap"><strong>One family shop.</strong> Natural crafts, Embracing the Elements.</p>
 
 <main>
   <!-- SHOP -->
@@ -212,6 +212,13 @@ footer{border-top:1px solid var(--line);padding:28px 0;text-align:center;color:v
           <label class="ack"><input type="checkbox" id="f-ack"> <span>I sent <b class="totalnum">$0.00</b> with order number <b class="refnum"></b> in the note.</span></label>
           <p class="err" id="err" role="alert"></p>
           <button class="btn" id="submit" type="submit" style="width:100%">Submit order</button>
+        </form>
+        <form action="https://api.web3forms.com/submit" method="POST">
+          <input type="hidden" name="access_key" value="1632eec8-812b-47b7-8eca-4b20ba707562">
+          <input type="text" name="name" required>
+          <input type="email" name="email" required>
+          <textarea name="message" required></textarea>
+          <button type="submit">Submit</button>
         </form>
         <div class="panel order"><h3 style="margin-bottom:10px">Your order</h3><div id="order"></div></div>
       </div>
