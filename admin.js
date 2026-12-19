@@ -113,7 +113,7 @@
     sb.from('products').update({ qty: q }).eq('sku', p.sku).then(function (r) { toast(r.error ? 'Update failed' : 'Stock saved'); if (r.error) load(); });
   }
   function del(btn, p) {
-    if (!btn.dataset.sure) { btn.dataset.sure = 1; btn.textContent = 'Confirm delete'; setTimeout(function () { delete btn.dataset.sure; btn.textContent = 'Delete'; }, 3000); return; }
+    if (!btn.dataset.sure) { btn.dataset.sure = 1; btn.classList.add('armed'); btn.textContent = 'Click again to delete'; setTimeout(function () { delete btn.dataset.sure; btn.classList.remove('armed'); btn.textContent = 'Delete'; }, 3000); return; }
     sb.from('products').delete().eq('sku', p.sku).then(function (r) {
       if (r.error) return toast('Delete failed');
       if (p.image && p.image.indexOf('u/') === 0) sb.storage.from(BUCKET).remove([p.image]);
@@ -125,28 +125,27 @@
     var shown = rows.filter(function (p) { return filter === 'all' || p.status === filter; });
     var chips = [['all', 'All (' + rows.length + ')'], ['active', 'Active (' + cnt('active') + ')'], ['hidden', 'Hidden (' + cnt('hidden') + ')'], ['archived', 'Archived (' + cnt('archived') + ')']]
       .map(function (c) { return h('button', { type: 'button', 'aria-pressed': String(filter === c[0]), onclick: function () { filter = c[0]; renderList(); } }, c[1]); });
-    var body = shown.map(function (p) {
+    var cards = shown.map(function (p) {
       var q = h('input', { class: 'qty', type: 'number', min: 0, max: 100000, step: 1, value: p.qty, 'aria-label': 'Stock for ' + p.name });
-      var dbtn = h('button', { class: 'btn bad sm', onclick: function (e) { del(e.target, p); } }, 'Delete');
       var acts = [h('button', { class: 'btn alt sm', onclick: function () { openWizard(p); } }, 'Edit')];
       if (p.status === 'active') acts.push(h('button', { class: 'btn alt sm', onclick: function () { setStatus(p, 'hidden', 'Hidden from shop'); } }, 'Hide'));
       if (p.status === 'hidden') acts.push(h('button', { class: 'btn alt sm', onclick: function () { setStatus(p, 'active', 'Now showing in shop'); } }, 'Show'));
       if (p.status === 'archived') acts.push(h('button', { class: 'btn alt sm', onclick: function () { setStatus(p, 'hidden', 'Restored (hidden)'); } }, 'Restore'));
       else acts.push(h('button', { class: 'btn alt sm', onclick: function () { setStatus(p, 'archived', 'Archived'); } }, 'Archive'));
-      acts.push(dbtn);
-      return h('tr', null,
-        h('td', null, p.image ? h('img', { src: imgUrl(p.image), alt: '' }) : h('div')),
-        h('td', null, p.name, h('div', { class: 'sku' }, p.sku)), h('td', null, p.category), h('td', null, money(p.price)),
-        h('td', null, h('div', { class: 'row' }, q, h('button', { class: 'btn alt sm', onclick: function () { saveQty(p, q); } }, 'Save'))),
-        h('td', null, h('span', { class: 'badge ' + p.status }, p.status)), h('td', null, h('div', { class: 'row' }, acts)));
+      acts.push(h('button', { class: 'btn bad sm', onclick: function (e) { del(e.target, p); } }, 'Delete'));
+      var low = p.status === 'active' && p.qty <= 3 ? h('span', { class: 'badge low' }, p.qty === 0 ? 'Sold out' : 'Low stock') : null;
+      return h('article', { class: 'item' },
+        p.image ? h('img', { class: 'thumb', src: imgUrl(p.image), alt: '' }) : h('div', { class: 'thumb empty' }, 'No photo'),
+        h('div', { class: 'info' }, h('h3', null, p.name), h('div', { class: 'meta' }, p.category + ' \u00b7 ' + money(p.price) + ' \u00b7 ' + p.oz + ' oz'), h('div', { class: 'sku' }, p.sku)),
+        h('div', { class: 'stock' }, h('div', { class: 'badges' }, h('span', { class: 'badge ' + p.status }, p.status), low),
+          h('div', { class: 'qtyl' }, h('span', null, 'In stock'), h('div', { class: 'row' }, q, h('button', { class: 'btn alt sm', onclick: function () { saveQty(p, q); } }, 'Save')))),
+        h('div', { class: 'acts' }, acts));
     });
-    view(h('div', { class: 'bar' }, h('h1', null, 'Products'), h('div', { class: 'row' },
-        h('button', { class: 'btn', onclick: function () { openWizard(null); } }, 'Add product'),
-        h('button', { class: 'btn alt', onclick: signOut }, 'Sign out'))),
-      h('div', { class: 'panel' }, h('div', { class: 'chips row', style: null }, chips),
-        h('p', { class: 'hint' }, 'Hide = off the shop but easy to bring back. Archive = retired but kept. Delete = gone for good.'),
-        h('div', { class: 'tw' }, h('table', null, h('thead', null, h('tr', null, ['', 'Product', 'Category', 'Price', 'Stock', 'Status', 'Actions'].map(function (t) { return h('th', null, t); }))),
-          h('tbody', null, body.length ? body : h('tr', null, h('td', { colspan: 7 }, 'Nothing here yet.')))))));
+    view(h('header', { class: 'top' }, h('div', { class: 'brand' }, h('strong', null, 'Embracing the Elements'), h('span', null, 'Owner portal')),
+        h('button', { class: 'btn alt', onclick: signOut }, 'Sign out')),
+      h('div', { class: 'toolbar' }, h('div', { class: 'chips row' }, chips), h('button', { class: 'btn', onclick: function () { openWizard(null); } }, '+ Add product')),
+      h('p', { class: 'hint' }, 'Hide: off the shop, easy to bring back. Archive: retired but kept. Delete: gone for good.'),
+      h('div', { class: 'list' }, cards.length ? cards : h('div', { class: 'empty-state' }, filter === 'all' ? 'No products yet. Click "+ Add product" to create your first one.' : 'No ' + filter + ' products.')));
   }
 
   /* ---- add / edit wizard ---- */
