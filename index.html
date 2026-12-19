@@ -237,7 +237,7 @@ footer{border-top:1px solid var(--line);padding:28px 0;text-align:center;color:v
   var C=window.SHOP, PR=window.PRODUCTS;
   var LIVE=!!(C.supabaseUrl&&C.supabaseKey&&C.supabaseUrl.indexOf('PLACEHOLDER')<0&&C.supabaseKey.indexOf('PLACEHOLDER')<0);
   var DEMO='ete-demo-stock-v1', DEMOORD='ete-demo-orders-v1';
-  var stock={}, cart={}, qtyPick={}, filter='all', carrier='', ref=newRef(), busy=false;
+  var stockErr=false, PR0=0, stock={}, cart={}, qtyPick={}, filter='all', carrier='', ref=newRef(), busy=false;
   var Z={};[[2,'MD'],[3,'DC DE VA PA NJ'],[4,'NY WV OH NC CT'],[5,'MA RI NH VT KY TN SC MI IN GA'],[6,'ME AL IL WI FL MS MO'],[7,'IA MN AR LA KS NE OK TX SD ND'],[8,'CO WY MT ID UT NM AZ NV CA OR WA AK HI']].forEach(function(g){g[1].split(' ').forEach(function(s){Z[s]=g[0]})});
   function $(s){return document.querySelector(s)}
   function esc(t){return String(t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
@@ -245,18 +245,19 @@ footer{border-top:1px solid var(--line);padding:28px 0;text-align:center;color:v
   function newRef(){return 'EE-'+Math.random().toString(36).slice(2,6).toUpperCase()}
   function prod(sku){return PR.find(function(p){return p.sku===sku})}
   function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('show')},2200)}
-  function sbHeaders(){return {'apikey':C.supabaseKey,'Authorization':'Bearer '+C.supabaseKey,'Content-Type':'application/json'}}
+  function sbHeaders(){var h={'apikey':C.supabaseKey,'Content-Type':'application/json'};if(C.supabaseKey.indexOf('eyJ')===0)h['Authorization']='Bearer '+C.supabaseKey;return h}
 
   /* ---- stock ---- */
   function loadStock(){
     var base={};PR.forEach(function(p){base[p.sku]=p.stock});
     if(LIVE){
-      return fetch(C.supabaseUrl+'/rest/v1/inventory?select=sku,qty',{headers:sbHeaders()}).then(function(r){if(!r.ok)throw 0;return r.json()})
-        .then(function(rows){stock={};rows.forEach(function(r){stock[r.sku]=r.qty})}).catch(function(){stock=base;toast('Could not load live stock')});
+      return fetch(C.supabaseUrl+'/rest/v1/products?select=sku,name,category,price,oz,description,image,qty&status=eq.active&order=created_at.asc',{headers:sbHeaders()}).then(function(r){if(!r.ok){var e=new Error('http');e.status=r.status;throw e}return r.json()})
+        .then(function(rows){stockErr=false;PR=rows.map(function(r){return {sku:r.sku,name:r.name,cat:r.category,price:Number(r.price),stock:r.qty,oz:r.oz,desc:r.description||'',img:r.image||''}});stock={};rows.forEach(function(r){stock[r.sku]=r.qty})}).catch(function(e){stockErr=true;console.error('Catalog load failed',e&&e.status||e);toast('Could not load live stock'+(e&&e.status?' (error '+e.status+')':''))});
     }
     try{var s=JSON.parse(localStorage.getItem(DEMO));if(s)Object.keys(s).forEach(function(k){base[k]=s[k]})}catch(e){}
     stock=base;return Promise.resolve();
   }
+  function imgUrl(p){return p.img.indexOf('u/')===0?C.supabaseUrl+'/storage/v1/object/public/product-images/'+p.img:'images/'+p.img}
   function left(sku){return stock[sku]==null?0:stock[sku]}
 
   /* ---- gallery ---- */
@@ -270,9 +271,9 @@ footer{border-top:1px solid var(--line);padding:28px 0;text-align:center;color:v
   function renderGallery(){
     var list=PR.filter(function(p){return filter==='all'||p.cat===filter});
     $('#gallery').innerHTML=list.map(function(p){
-      var n=left(p.sku), lbl=n<=0?'Sold out':(n<=3?'Only '+n+' left':'In stock');
+      var n=stockErr?0:left(p.sku), lbl=stockErr?'Stock unavailable':(n<=0?'Sold out':(n<=3?'Only '+n+' left':'In stock'));
       return '<article class="card"><div class="ph '+CLS[p.cat]+'" role="img" aria-label="'+(p.img?'Photo of ':'Photo placeholder for ')+esc(p.name)+'">'+
-        (p.img?'<img loading="lazy" alt="" src="images/'+esc(p.img)+'">':ICON[p.cat]+'<small>Photo coming soon</small>')+'</div>'+
+        (p.img?'<img loading="lazy" alt="" src="'+esc(imgUrl(p))+'">':ICON[p.cat]+'<small>Photo coming soon</small>')+'</div>'+
         '<div class="body"><h3>'+esc(p.name)+'</h3><p class="desc">'+esc(p.desc)+'</p>'+
         '<div class="row"><span class="price">'+money(p.price)+'</span><span class="stock '+(n<=0?'out':(n<=3?'low':''))+'">'+lbl+'</span></div>'+
         (n>1?'<div class="qty-picker" aria-label="Choose quantity for '+esc(p.name)+'">'+
